@@ -2,122 +2,161 @@
 
 A Python-based laundry management application designed to digitize the daily operations of a small family-run laundry business.
 
-**Project Status: Early development — Functional CLI prototype with SQLite persistence**
+**Project status: Functional CLI prototype with SQLite persistence and order lifecycle management.**
 
 ## Background
 
 This project is inspired by the real operational workflow of a family laundry shop.
 
-Currently, daily operations rely primarily on handwritten records. Orders are organized into two categories:
+Daily operations currently rely primarily on handwritten records. Orders are organized into two categories:
 
 - **New Orders (Đồ mới):** Laundry scheduled for processing during the day.
 - **Previous Orders (Đồ cũ):** Completed laundry that customers have not yet collected.
 
-Employees manually carry unfinished or uncollected orders forward to the following day's records.
-
-Although this system works, it requires repetitive writing and makes searching, tracking, and reviewing historical orders more difficult.
+Employees manually carry unfinished or uncollected orders forward to the following day's records. Although this system works, it requires repetitive writing and makes searching, tracking, and reviewing historical orders more difficult.
 
 ## Project Goals
-
-The Laundry Management System aims to:
 
 - Digitize customer orders and laundry processing records.
 - Track order progress from reception to completion and pickup.
 - Reduce repetitive manual recordkeeping.
 - Search and retrieve historical orders.
-- Calculate daily revenue and track cash transactions.
-- Provide a foundation for future business reporting.
+- Introduce consistent pricing while allowing employees to handle special cases.
+- Provide a foundation for revenue reporting and payment tracking.
 
 ## Current Features
 
-The application currently supports:
+### 1. Add New Orders
 
-- **Interactive CLI menu:** Navigate between five menu options with input validation.
-- **Order creation:** Create multiple laundry orders during a single program session.
-- **Customer name validation:** Reject empty names and normalize whitespace and capitalization.
-- **Laundry type selection:** Choose Clothes, Bedding, Curtain, or Stuffed toys.
-- **Laundry service selection:** Select Washing, Drying, and/or Stain removal, with validation against invalid or duplicate selections.
-- **Received date and time validation:** Validate entered dates and times using Python's `datetime` module.
-- **Automatic date and time entry:** Use the current system date and time when receiving an order.
-- **Past and future received dates:** Require employee confirmation before accepting a received date outside the current day, accommodating forgotten orders and unusual scheduling needs.
-- **Expected pickup validation:** Prevent expected pickup dates from being earlier than received dates.
-- **Pickup scheduling:** Assign expected pickup periods (morning, noon, afternoon, or evening).
-- **Persistent order storage:** Save orders to a local SQLite database using parameterized SQL statements and committed transactions.
-- **Order identifiers:** Assign an integer primary key to each saved order through SQLite.
-- **Order summary:** Display collected order information immediately after successfully saving an order.
-- **View Orders:** Retrieve and display all saved orders from SQLite, including orders created during previous program sessions, with their IDs and order details.
+- Register multiple orders during a single program session.
+- Validate and normalize customer names.
+- Select one laundry type: Clothes, Bedding, Curtain, or Stuffed toys.
+- Select one or more services: Washing, Drying, and Stain removal, with validation against invalid or duplicate selections.
+- Record the actual received date and time using the current system time or manual input. Past dates require confirmation; future received timestamps are rejected.
+- Record the expected pickup date and period (morning, noon, afternoon, or evening). Expected pickup dates cannot precede the received date.
+- Automatically record the order creation timestamp and assign a unique database ID.
+- Save orders to SQLite and display an order summary.
 
-**Current limitations:**
+### 2. View Orders
 
-- Update Orders and Search Orders are still placeholders.
-- View Orders currently displays all saved orders without date-based filtering.
-- Order status tracking, service timestamps, pricing, revenue calculations, and payment tracking are not yet implemented.
-- The application requires an initialized SQLite database. Automatic table initialization is not yet implemented.
-- An in-memory list of current-session orders is still maintained, although SQLite provides persistent storage and powers View Orders.
+- Retrieve the most recently registered order.
+- Find an order by its unique ID.
+- View today's orders, orders received on a specific date, or orders received within a date range.
+- View all saved orders.
+- Search by full or partial customer name, with whitespace normalization and case-insensitive matching that supports Vietnamese characters. Accents remain significant.
+- Sort multiple-order results from oldest to newest or newest to oldest using the received timestamp, with the order ID as a secondary sorting criterion.
+- Retrieve orders saved during previous program sessions.
+
+### 3. Update Orders
+
+- Select an existing order by ID and update its current status.
+- Record washing, stain removal, drying, and optional folding start timestamps using the current system time or manual input.
+- Validate selected services and prevent duplicate start timestamps.
+- Enter laundry weight and calculate a suggested price based on laundry type and recorded services.
+- Warn employees when selected services have no recorded start timestamp before pricing.
+- Confirm the suggested price or manually enter a final price for special cases.
+- Record order readiness and customer pickup timestamps.
+- Add, replace, or delete order notes at any stage.
+
+The application uses the following order statuses:
+
+`New` · `Washing` · `Stain removal` · `Drying` · `Folding` · `Waiting for Pickup` · `Finished`
+
+Processing stages depend on the selected services. Folding is optional. Confirming the final price marks an order as ready for pickup, and confirming pickup changes its status to `Finished`.
+
+### 4. Automatic Database Initialization
+
+- Create the local SQLite database and its 18-column `orders` table automatically when the application starts, if they do not already exist.
+- Preserve existing records between sessions.
+- Use parameterized SQL statements for data values and committed transactions for persistent updates.
+
+## Pricing Logic
+
+The application provides suggested prices based on the laundry shop's pricing rules.
+
+| Laundry type or service | Suggested pricing |
+| --- | --- |
+| Clothes | 9,000 VND/kg, minimum 28,000 VND |
+| Drying only | 8,000 VND/kg, minimum 18,000 VND |
+| Bedding | 18,000 VND/kg |
+| Curtain | 18,000 VND/kg |
+| Stain removal | Manual pricing; minimum advertised charge of 10,000 VND per garment |
+| Stuffed toys | Manual pricing based on size |
+
+Drying-only pricing takes precedence over ordinary weight-based laundry pricing, except for special cases requiring manual pricing. Orders with a recorded stain removal start or a stuffed toys laundry type require manual pricing. Pricing is based on recorded services; employees may proceed after a warning if selected services have missing start timestamps. Washing and drying together are currently treated as a standard laundry package when automatic pricing applies.
+
+Suggested prices are rounded to the nearest 1,000 VND using `Decimal` and `ROUND_HALF_UP`. For example, a 3.5 kg clothes order costs 31,500 VND before rounding and receives a suggested price of 32,000 VND.
+
+Employees can override suggested prices, and manually entered prices are stored without automatic rounding. Weight input is limited to 0.001–1,000 kg, and manual prices must be whole numbers from 0 to 1,000,000,000 VND. These are technical input limits for the prototype.
 
 ## Technologies
 
-- **Python:** Core application, command-line interface, input validation, and order management logic.
-- **Python Standard Library (`datetime`):** Date and time parsing, formatting, and comparisons.
-- **Python Standard Library (`sqlite3`):** Database connections, parameterized SQL queries, and transaction handling.
-- **SQLite:** Local persistent storage and retrieval of laundry orders.
+- **Python 3:** Application logic, command-line interface, and input validation.
+- **`datetime`:** Date and time parsing, formatting, and comparisons.
+- **`decimal`:** Decimal arithmetic and price rounding.
+- **`sqlite3` and SQLite:** Local persistent storage, SQL queries, and transaction handling.
 - **Git & GitHub:** Version control and project documentation.
 
-## Running the Current Prototype
+All Python dependencies are included in the standard library. No third-party packages are required.
 
-Python 3 is required. No third-party Python packages are needed.
+## Running the Application
 
-From the project directory, initialize the database once if it does not already contain an `orders` table. Open Python (`python`) and run:
-
-```python
-import sqlite3
-
-connection = sqlite3.connect("laundry_orders.db")
-connection.execute("""
-    CREATE TABLE IF NOT EXISTS orders (
-        id INTEGER PRIMARY KEY,
-        customer_name TEXT,
-        laundry_type TEXT,
-        laundry_services TEXT,
-        received_date TEXT,
-        expected_pickup_date TEXT,
-        expected_pickup_period TEXT
-    )
-""")
-connection.commit()
-connection.close()
-```
-
-Exit the Python interpreter, then launch the application from the same directory:
+1. Clone or download this repository.
+2. Open a terminal in the project directory.
+3. Run:
 
 ```bash
 python main.py
 ```
 
-The `laundry_orders.db` file stores orders locally. The current `test.py` is a development script for inspecting and deleting specific test records, not a database setup script. Do not run it against data you want to preserve.
+If your system uses `python3` instead, run `python3 main.py`.
+
+The application automatically creates `laundry_orders.db` and the required table on first launch. No manual database initialization is needed for a fresh installation.
+
+The main menu contains four options:
+
+```text
+1. Add New Orders
+2. View Orders
+3. Update Orders
+4. Exit
+```
+
+The database is stored locally in the directory from which the application is launched. Existing records are retained when the program closes and restarts.
+
+**Development note:** Automatic initialization does not migrate older database schemas. Back up existing data before making schema changes. Use a separate database for experimentation and testing.
+
+## Current Limitations
+
+- The application is a local, single-user command-line prototype.
+- View Orders retrieves all matching records without pagination.
+- Service timestamps record when processing starts, not when individual services finish. Employees confirm overall completion through pricing.
+- Chronological validation between individual processing stages is not yet comprehensive. Folding can be recorded before all selected service start timestamps have been entered.
+- Order correction workflows, revenue reports, and separate payment tracking are not yet implemented.
+- The code is currently concentrated in `main.py`, with repeated logic that can be refactored into reusable functions and modules.
 
 ## Development Roadmap
 
-- [x] Implement interactive CLI navigation.
-- [x] Implement basic order creation.
-- [x] Improve customer name, laundry type, and service selection validation.
-- [x] Validate received dates, times, and expected pickup dates.
-- [x] Implement pickup period selection.
-- [x] Integrate SQLite for persistent storage.
-- [x] Assign unique order identifiers within the database.
-- [x] Display saved orders through the View Orders menu.
-- [ ] Implement order updates by ID and current status tracking.
-- [ ] Record processing, folding, readiness, and pickup timestamps.
-- [ ] Implement weight entry, suggested pricing, and manual price entry.
-- [ ] Implement date-based order views and navigation.
-- [ ] Implement order searching.
-- [ ] Add fictional demonstration data and improve database initialization.
-- [ ] Add daily revenue calculations, cash transaction tracking, and business reporting.
+- [x] Implement interactive CLI navigation and order creation.
+- [x] Validate customer details, laundry types, services, and dates.
+- [x] Integrate SQLite persistence and automatic database initialization.
+- [x] Assign unique order identifiers.
+- [x] Implement order retrieval, customer-name searching, date filtering, and chronological sorting.
+- [x] Implement order updates and current status tracking.
+- [x] Record processing, folding, readiness, and pickup timestamps.
+- [x] Implement weight-based suggested pricing, rounding, and manual price overrides.
+- [x] Implement order note management.
+- [ ] Refactor repeated logic and organize the application into separate modules.
+- [ ] Improve validation, order correction workflows, and automated testing.
+- [ ] Add fictional demonstration data.
+- [ ] Add pagination and more operational order views.
+- [ ] Implement daily revenue reporting and separate cash/payment tracking.
+- [ ] Explore a graphical or web-based interface.
 
 ## About This Project
 
-This project is being developed as a hands-on learning experience, combining Python programming with real-world business workflow analysis.
+This project is being developed as a hands-on learning experience, combining self-directed Python learning with real-world business workflow analysis.
 
-Development is incremental, beginning with a functional command-line interface and persistent database storage, then gradually introducing order status tracking, business logic, and reporting.
+The business requirements and design decisions are informed by the day-to-day operations of a family laundry shop. Development is incremental, with AI assistance used for learning, implementation support, and code review.
 
-The long-term goal is to create a practical management tool that reflects the daily operations of a real laundry business while strengthening my understanding of software development.
+The long-term goal is to build a practical management tool while strengthening my understanding of Python, relational databases, software design, and business application development.
