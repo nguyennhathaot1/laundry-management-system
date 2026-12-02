@@ -126,6 +126,30 @@ The database is stored locally in the directory from which the application is la
 
 **Development note:** Automatic initialization does not migrate older database schemas. Back up existing data before making schema changes. Use a separate database for experimentation and testing.
 
+## Demonstration Database (Optional)
+
+The repository includes `demo/laundry_orders.db`, a sample SQLite database with 14 entirely fictional orders covering all seven order statuses, several received dates, repeat customers, different laundry types and services, suggested and manual prices, and example notes. No actual customer records are included. The sample dates are fixed from November 27 to December 2, 2026.
+
+To explore the sample orders, start from the project directory and run:
+
+```bash
+cd demo
+python ../main.py
+```
+
+The application opens the database in the current working directory, so this uses the demonstration database without accessing or replacing the main working database. Use `python3` instead of `python` if necessary.
+
+Suggested walkthrough:
+
+- View Orders → View all orders, then choose a sorting direction.
+- Search by customer name using `Nguyễn Minh An` to find two example orders.
+- View orders on `02/12/26` to explore a sample day's records. Today's Orders only shows orders received on the actual current date.
+- Update Orders → ID `14` to try processing a new drying-only order, entering weight and price, and confirming pickup.
+
+Changes made in demo mode persist in the demonstration database. To restore its original contents, exit the application and restore a clean copy of the published demo file. To use a fresh working database instead, return to the project directory (`cd ..`) and run `python main.py`.
+
+Keep real customer databases private. Only the fictional demonstration database should be published in the repository.
+
 ## Current Limitations
 
 - The application is a local, single-user command-line prototype.
@@ -148,7 +172,7 @@ The database is stored locally in the directory from which the application is la
 - [x] Implement order note management.
 - [ ] Refactor repeated logic and organize the application into separate modules.
 - [ ] Improve validation, order correction workflows, and automated testing.
-- [ ] Add fictional demonstration data.
+- [x] Add fictional demonstration data.
 - [ ] Add pagination and more operational order views.
 - [ ] Implement daily revenue reporting and separate cash/payment tracking.
 - [ ] Explore a graphical or web-based interface.
